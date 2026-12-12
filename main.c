@@ -1,69 +1,54 @@
+// POSIX standard version to use, necessary for the clock_gettime() function
 #define _POSIX_C_SOURCE 199309L
 
+// Initial imports
 #include "grid.h"
 #include "simulation.h"
 #include <stdio.h>
-#include <string.h>
 #include <time.h>
-
 #ifdef _OPENMP
-#include <omp.h>
+    #include <omp.h>
 #endif
 
+// Function to get the current time in milliseconds
 static double get_time_ms(void) {
-#ifdef _OPENMP
-    return omp_get_wtime() * 1000.0;
-#else
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
-#endif
+    #ifdef _OPENMP
+        return omp_get_wtime()*1e3;
+    #else
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        return (double)ts.tv_sec*1e3 + (double)ts.tv_nsec/1e6;
+    #endif
 }
 
 int main(int argc, char **argv) {
-#ifdef _OPENMP
-    SimStrategy strategy = SIM_DYNAMIC_3COLOR;
-#else
-    SimStrategy strategy = SIM_SEQ;
-#endif
-    int trace = 0;
-    int print_time = 0;
+    // Define strategy (seq vs. parallel); if parallel, uncomment the preferred option
+    #ifdef _OPENMP 
+        SimStrategy strategy = SIM_DYNAMIC_3COLOR;  // dynamic + 3color scheduling
+        //SimStrategy strategy = SIM_STATIC_LOCKS;  // static + locks
+    #else
+        SimStrategy strategy = SIM_SEQ;
+    #endif
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--seq") == 0) {
-            strategy = SIM_SEQ;
-        } else if (strcmp(argv[i], "--static") == 0) {
-            strategy = SIM_STATIC_LOCKS;
-        } else if (strcmp(argv[i], "--dynamic") == 0) {
-            strategy = SIM_DYNAMIC_3COLOR;
-        } else if (strcmp(argv[i], "--trace") == 0) {
-            trace = 1;
-        } else if (strcmp(argv[i], "--time") == 0) {
-            print_time = 1;
-        } else {
-            fprintf(stderr, "Usage: %s [--seq|--static|--dynamic] [--trace] [--time]\n", argv[0]);
-            return 1;
-        }
-    }
 
     World world;
     if (world_read_stdin(&world) != 0) {
         return 1;
     }
 
-    /* Mede estritamente a simulacao, excluindo leitura e escrita */
+    // Run simulation
+    int trace = 0;  // select 1 to print all generations (for debugging)
     double t_start = get_time_ms();
     world_simulate(&world, strategy, trace);
     double t_end = get_time_ms();
 
-    if (!trace) {
+    // If trace==1, prints all generations and running time (for debugging)
+    if (trace) {
         world_print_stdout(&world);
-    }
-
-    if (print_time) {
         fprintf(stderr, "Execution time: %.3f ms\n", t_end - t_start);
     }
 
+    // Finish simulation
     world_free(&world);
     return 0;
 }

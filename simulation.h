@@ -1,14 +1,18 @@
+// Guarantee that the header file is not included twice
 #ifndef SIMULATION_H
-#define SIMULATION_H
 
-#include "grid.h"
+    // Imports
+    #define SIMULATION_H
+    #include "grid.h"
 
-typedef enum {
-    SIM_SEQ            = 0,
-    SIM_STATIC_LOCKS   = 1,
-    SIM_DYNAMIC_3COLOR = 2
-} SimStrategy;
+    // Construct of the simulation strategy
+    typedef enum {
+        SIM_SEQ = 0,  // sequential
+        SIM_STATIC_LOCKS = 1,  // parallel (static + locks)
+        SIM_DYNAMIC_3COLOR = 2  // parallel (dynamic + 3color schedule)
+    } SimStrategy;
 
-void world_simulate(World *w, SimStrategy strategy, int trace);
+    // Function to run the entire simulation
+    void world_simulate(World *w, SimStrategy strategy, int trace);
 
-#endif /* SIMULATION_H */
+#endif
