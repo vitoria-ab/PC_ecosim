@@ -3,7 +3,7 @@ CFLAGS  = -O3 -Wall -Wextra -std=c99
 OMPFLAG = -fopenmp
 
 SRCS    = main.c grid.c simulation.c
-HDRS    = ecosystem.h
+HDRS    = grid.h simulation.h
 
 .PHONY: all seq tsan clean
 

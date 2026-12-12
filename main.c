@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 199309L
 
-#include "ecosystem.h"
+#include "grid.h"
+#include "simulation.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -50,7 +51,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    /* Measure strictly the simulation loop, excluding all I/O */
+    /* Mede estritamente a simulacao, excluindo leitura e escrita */
     double t_start = get_time_ms();
     world_simulate(&world, strategy, trace);
     double t_end = get_time_ms();

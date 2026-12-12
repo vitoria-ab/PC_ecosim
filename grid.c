@@ -1,4 +1,4 @@
-#include "ecosystem.h"
+#include "grid.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +110,7 @@ static void print_border(int C) {
     putchar('\n');
 }
 
-/* Matches the exact 3-panel format of allgen5x5 / allgen10x10 / allgen20x20 */
+/* Imprime no formato exato dos ficheiros allgen5x5 / allgen10x10 / allgen20x20 */
 void world_print_allgen(const Cell *grid, const Config *cfg, int gen) {
     if (gen > 0) {
         putchar('\n');
@@ -121,7 +121,7 @@ void world_print_allgen(const Cell *grid, const Config *cfg, int gen) {
     for (int r = 0; r < cfg->R; r++) {
         int row_off = r * cfg->C;
 
-        /* Panel 1: Ecosystem */
+        /* Painel 1: Ecossistema */
         putchar('|');
         for (int c = 0; c < cfg->C; c++) {
             unsigned char t = grid[row_off + c].type;
@@ -129,7 +129,7 @@ void world_print_allgen(const Cell *grid, const Config *cfg, int gen) {
         }
         printf("|   |");
 
-        /* Panel 2: Procreation age */
+        /* Painel 2: Idade de procriacao */
         for (int c = 0; c < cfg->C; c++) {
             Cell cell = grid[row_off + c];
             if (cell.type == ROCK) {
@@ -142,7 +142,7 @@ void world_print_allgen(const Cell *grid, const Config *cfg, int gen) {
         }
         printf("| |");
 
-        /* Panel 3: Fox hunger age */
+        /* Painel 3: Idade de fome das raposas */
         for (int c = 0; c < cfg->C; c++) {
             Cell cell = grid[row_off + c];
             if (cell.type == ROCK) {
