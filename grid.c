@@ -1,70 +1,57 @@
+// Imports
 #include "grid.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+// Read world input
 int world_read_stdin(World *w) {
-    Config *cfg = &w->cfg;
-    if (scanf("%d %d %d %d %d %d %d",
-              &cfg->gen_proc_rabbits,
-              &cfg->gen_proc_foxes,
-              &cfg->gen_food_foxes,
-              &cfg->n_gen,
-              &cfg->R,
-              &cfg->C,
-              &cfg->n_init) != 7) {
-        fprintf(stderr, "Error: failed to read configuration header.\n");
-        return -1;
-    }
 
+    // Read configuration parameters
+    Config *cfg = &w->cfg;
+    scanf("%d %d %d %d %d %d %d",
+        &cfg->gen_proc_rabbits,
+        &cfg->gen_proc_foxes,
+        &cfg->gen_food_foxes,
+        &cfg->n_gen,
+        &cfg->R,
+        &cfg->C,
+        &cfg->n_init);
+
+    // Allocate memory for the current and next worlds
     size_t total = (size_t)cfg->R * (size_t)cfg->C;
     w->curr = (Cell *)calloc(total, sizeof(Cell));
     w->next = (Cell *)calloc(total, sizeof(Cell));
     if (!w->curr || !w->next) {
         fprintf(stderr, "Error: memory allocation failed.\n");
-        world_free(w);
-        return -1;
+        world_free(w);  return -1;
     }
 
-    char obj[16];
-    int x, y;
+    // Read initial state of the simulation
+    char obj[16];  // object
+    int x, y;  // coordinates
     for (int i = 0; i < cfg->n_init; i++) {
-        if (scanf("%15s %d %d", obj, &x, &y) != 3) {
-            fprintf(stderr, "Error: failed to read object %d.\n", i);
-            world_free(w);
-            return -1;
-        }
-        if (x < 0 || x >= cfg->R || y < 0 || y >= cfg->C) {
-            fprintf(stderr, "Error: coordinates (%d, %d) out of bounds.\n", x, y);
-            world_free(w);
-            return -1;
-        }
 
-        Cell *cell = &w->curr[x * cfg->C + y];
+        // Create cell in the specific coordinates
+        scanf("%15s %d %d", obj, &x, &y)
+        Cell *cell = &w->curr[x*cfg->C + y];
+
+        // Initialize ages to zero
         cell->proc_age = 0;
         cell->food_age = 0;
 
-        if (strcmp(obj, "ROCK") == 0) {
-            cell->type = ROCK;
-        } else if (strcmp(obj, "RABBIT") == 0) {
-            cell->type = RABBIT;
-        } else if (strcmp(obj, "FOX") == 0) {
-            cell->type = FOX;
-        } else {
-            fprintf(stderr, "Error: unknown object '%s'.\n", obj);
-            world_free(w);
-            return -1;
-        }
+        // Select cell type
+        if (strcmp(obj, "ROCK") == 0) {cell->type = ROCK;}
+        else if (strcmp(obj, "RABBIT") == 0) {cell->type = RABBIT;}
+        else if (strcmp(obj, "FOX") == 0) {cell->type = FOX;} 
     }
-
     return 0;
 }
 
+// Free memory allocation
 void world_free(World *w) {
-    free(w->curr);
-    free(w->next);
-    w->curr = NULL;
-    w->next = NULL;
+    free(w->curr);  free(w->next);
+    w->curr = NULL;  w->next = NULL;
 }
 
 void world_print_stdout(const World *w) {
