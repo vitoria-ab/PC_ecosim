@@ -39,20 +39,20 @@ static inline void step_rabbit(const Cell *curr, Cell *next, const Config *cfg,
     const int C = cfg->C;
     const Cell me = curr[r*C + c];
 
-    // Check adjacent cells and save candidates for next step
+    // Check adjacent cells for empty spots
     int cand_r[4], cand_c[4];
     int p = 0;
     for (int d = 0; d < 4; d++) {
         int nr = r + DR[d];
         int nc = c + DC[d];
-        if (nr>=0 && nr<R) && (nc>=0 && nc<C) &&
+        if ((nr>=0 && nr<R) && (nc>=0 && nc<C) &&
             (curr[nr*C + nc].type == EMPTY)) {
             cand_r[p] = nr;  cand_c[p] = nc;
             p++;
         }
     }
 
-    // If there are no candidates, finish here (doesn't procreate as well)
+    // Stop if there are no candidates
     if (p == 0) {
         Cell *dst = &next[r*C + c];
         dst->type = RABBIT;
@@ -89,99 +89,100 @@ static inline void step_rabbit(const Cell *curr, Cell *next, const Config *cfg,
 // Compute how the fox moves 
 static inline void step_fox(const Cell *curr, Cell *next, const Config *cfg,
                             int g, int r, int c, int use_locks) {
+    
+    // Get initial quantities
     const int R = cfg->R;
     const int C = cfg->C;
     const Cell me = curr[r*C + c];
 
+    // Check adjacent cells for rabbits
     int cand_r[4], cand_c[4];
     int p = 0;
-
-    /* 1. Tenta comer um coelho adjacente */
     for (int d = 0; d < 4; d++) {
         int nr = r + DR[d];
         int nc = c + DC[d];
-        if (nr >= 0 && nr < R && nc >= 0 && nc < C &&
-            curr[nr * C + nc].type == RABBIT) {
-            cand_r[p] = nr;
-            cand_c[p] = nc;
+        if ((nr>=0 && nr<R) && (nc>=0 && nc<C) &&
+            (curr[nr*C + nc].type == RABBIT)) {
+            cand_r[p] = nr;  cand_c[p] = nc;
             p++;
         }
     }
 
+    // SITUATION A - EAT ONE RABBIT
     if (p > 0) {
-        int idx = (g + r + c) % p;
-        int nr  = cand_r[idx];
-        int nc  = cand_c[idx];
-        int new_proc;
 
+        // Choose the candidate based on the rule
+        int idx = (g+r+c) % p;
+        int nr = cand_r[idx];
+        int nc = cand_c[idx];
+        int new_proc = 0;
+
+        // Procreate (place new fox at the old place)
         if (me.proc_age >= cfg->gen_proc_foxes) {
-            Cell *baby = &next[r * C + c];
-            baby->type     = FOX;
+            Cell *baby = &next[r*C + c];
+            baby->type = FOX;
             baby->proc_age = 0;
             baby->food_age = 0;
-            new_proc = 0;
         } else {
             new_proc = me.proc_age + 1;
         }
 
+        // Place old fox at the new place (with food_age = 0)
         if (use_locks && is_boundary[nr]) {
             omp_set_lock(&row_locks[nr]);
-            place_fox(&next[nr * C + nc], new_proc, 0);
+            place_fox(&next[nr*C + nc], new_proc, 0);
             omp_unset_lock(&row_locks[nr]);
-            return;
         }
-        place_fox(&next[nr * C + nc], new_proc, 0);
+        else place_fox(&next[nr*C + nc], new_proc, 0);
         return;
     }
 
-    /* 2. Sem coelhos por perto: verifica morte por fome antes de se mover */
+    // SITUATION B - NO RABBITS AROUND
+    // If fox dies from hunger, return without placing it
     int new_food = me.food_age + 1;
-    if (new_food >= cfg->gen_food_foxes) {
-        return;
-    }
+    if (new_food >= cfg->gen_food_foxes)  return;
 
-    /* 3. Tenta mover-se para uma celula adjacente vazia */
+    // Check adjacent cells for empty spots (same as rabbit!)
     for (int d = 0; d < 4; d++) {
         int nr = r + DR[d];
         int nc = c + DC[d];
-        if (nr >= 0 && nr < R && nc >= 0 && nc < C &&
-            curr[nr * C + nc].type == EMPTY) {
-            cand_r[p] = nr;
-            cand_c[p] = nc;
+        if ((nr>=0 && nr<R) && (nc>=0 && nc<C) &&
+            (curr[nr*C + nc].type == EMPTY)) {
+            cand_r[p] = nr;  cand_c[p] = nc;
             p++;
         }
     }
 
+    // Stop if there are no candidates
     if (p == 0) {
-        Cell *dst = &next[r * C + c];
-        dst->type     = FOX;
+        Cell *dst = &next[r*C + c];
+        dst->type = FOX;
         dst->proc_age = me.proc_age + 1;
         dst->food_age = new_food;
         return;
     }
 
-    int idx = (g + r + c) % p;
-    int nr  = cand_r[idx];
-    int nc  = cand_c[idx];
-    int new_proc;
+    // Choose the candidate based on the rule
+    int idx = (g+r+c) % p;
+    int nr = cand_r[idx];
+    int nc = cand_c[idx];
+    int new_proc = 0;
 
+    // Procreate (place new fox at the old place)
     if (me.proc_age >= cfg->gen_proc_foxes) {
-        Cell *baby = &next[r * C + c];
-        baby->type     = FOX;
+        Cell *baby = &next[r*C + c];
+        baby->type = FOX;
         baby->proc_age = 0;
         baby->food_age = 0;
-        new_proc = 0;
-    } else {
-        new_proc = me.proc_age + 1;
-    }
+    } else new_proc = me.proc_age + 1;
 
+    // Place old fox at the new place
     if (use_locks && is_boundary[nr]) {
         omp_set_lock(&row_locks[nr]);
-        place_fox(&next[nr * C + nc], new_proc, new_food);
+        place_fox(&next[nr*C + nc], new_proc, new_food);
         omp_unset_lock(&row_locks[nr]);
-        return;
     }
-    place_fox(&next[nr * C + nc], new_proc, new_food);
+    else place_fox(&next[nr*C + nc], new_proc, new_food);
 }
 
 // Function to swap world buffers
@@ -192,7 +193,10 @@ static void swap_buffers(World *w) {
 }
 
 
+/* --------------------------------------------- */
 /* ---------- V1 : SEQUENTIAL VERSION ---------- */
+/* --------------------------------------------- */
+
 void simulate_seq(World *w, int debug) {
 
     // Get initial quantities
@@ -205,7 +209,7 @@ void simulate_seq(World *w, int debug) {
     for (int g = 0; g < cfg->n_gen; g++) {
 
         // STEP 1 - RABBITS
-        // Copy cell into the next one and remove rabbits
+        // Copy cells except for rabbits
         Cell *curr = w->curr;
         Cell *next = w->next;
         for (int i = 0; i < R*C; i++) {
@@ -219,16 +223,16 @@ void simulate_seq(World *w, int debug) {
 
         // Move rabbits according to the rules
         for (int r = 0; r<R; r++) {
-            int row_off = r * C;
+            int r_off = r * C;
             for (int c = 0; c<C; c++) {
-                if (curr[row_off + c].type == RABBIT) 
+                if (curr[r_off + c].type == RABBIT) 
                     step_rabbit(curr, next, cfg, g, r, c, 0);
             }
         }
         swap_buffers(w);
 
         // STEP 2 - FOXES
-        // Copy cell into the next one and remove foxes
+        // Copy cells except for foxes
         curr = w->curr;
         next = w->next;
         for (int i = 0; i < R*C; i++) {
@@ -242,11 +246,10 @@ void simulate_seq(World *w, int debug) {
 
         // Move foxes according to the rules
         for (int r = 0; r<R; r++) {
-            int row_off = r * C;
+            int r_off = r * C;
             for (int c = 0; c<C; c++) {
-                if (curr[row_off + c].type == FOX) {
+                if (curr[r_off + c].type == FOX) 
                     step_fox(curr, next, cfg, g, r, c, 0);
-                }
             }
         }
         swap_buffers(w);
@@ -255,200 +258,193 @@ void simulate_seq(World *w, int debug) {
 }
 
 
-/* V1: Blocos estaticos de linhas com locks apenas nas fronteiras */
+/* --------------------------------------------- */
+/* ----------- V2 : PARALLEL STATIC ------------ */
+/* --------------------------------------------- */
+
 void simulate_omp_static(World *w, int debug) {
+
+    // Get initial quantities
     const Config *cfg = &w->cfg;
     const int R = cfg->R;
     const int C = cfg->C;
+    if (debug) print_world(w->curr, cfg, 0);
 
-    row_locks   = (omp_lock_t *)malloc((size_t)R * sizeof(omp_lock_t));
+    // Create locks
+    row_locks = (omp_lock_t *)malloc((size_t)R * sizeof(omp_lock_t));
     is_boundary = (unsigned char *)calloc((size_t)R, sizeof(unsigned char));
-    for (int r = 0; r < R; r++) {
-        omp_init_lock(&row_locks[r]);
-    }
+    for (int r = 0; r<R; r++) omp_init_lock(&row_locks[r]);
 
-    if (debug) {
-        print_world(w->curr, cfg, 0);
-    }
-
+    // Begin parallelization
     #pragma omp parallel
     {
-        int tid      = omp_get_thread_num();
+        // Divide rows between the threads
+        int tid = omp_get_thread_num();
         int nthreads = omp_get_num_threads();
-        int base     = R / nthreads;
-        int rem      = R % nthreads;
-        int r_start  = tid * base + (tid < rem ? tid : rem);
-        int r_end    = r_start + base + (tid < rem ? 1 : 0);
+        int base = R / nthreads;
+        int rem = R % nthreads;
+        int r_start = tid*base + (tid<rem ? tid : rem);
+        int r_end = r_start + base + (tid<rem ? 1 : 0);
 
-        if (r_start < r_end) {
-            if (r_start > 0) is_boundary[r_start]   = 1;
-            if (r_end < R)   is_boundary[r_end - 1] = 1;
+        // Check those that are boundaries
+        if (r_start != r_end) {
+            if (r_start>0)  is_boundary[r_start] = 1;
+            if (r_end<R)  is_boundary[r_end-1] = 1;
         }
         #pragma omp barrier
 
+        // Simulate n_gen generations
         for (int g = 0; g < cfg->n_gen; g++) {
-            /* Subfase 1: Coelhos */
+
+            // STEP 1 - RABBITS
+            // Copy cells except for rabbits
             Cell *curr = w->curr;
             Cell *next = w->next;
-
             for (int r = r_start; r < r_end; r++) {
-                int row_off = r * C;
+                int r_off = r * C;
                 for (int c = 0; c < C; c++) {
-                    Cell cell = curr[row_off + c];
-                    if (cell.type == ROCK || cell.type == FOX) {
-                        next[row_off + c] = cell;
-                    } else {
-                        next[row_off + c].type     = EMPTY;
-                        next[row_off + c].proc_age = 0;
-                        next[row_off + c].food_age = 0;
+                    if (curr[r_off+c].type==ROCK || curr[r_off+c].type==FOX) 
+                        next[r_off+c] = curr[r_off+c];
+                    else {
+                        next[r_off+c].type = EMPTY;
+                        next[r_off+c].proc_age = 0;
+                        next[r_off+c].food_age = 0;
                     }
                 }
             }
             #pragma omp barrier
 
-            for (int r = r_start; r < r_end; r++) {
-                int row_off = r * C;
+            // Move rabbits according to the rules (using locks now!)
+            for (int r = r_start; r<r_end; r++) {
+                int r_off = r * C;
                 for (int c = 0; c < C; c++) {
-                    if (curr[row_off + c].type == RABBIT) {
+                    if (curr[r_off + c].type == RABBIT)
                         step_rabbit(curr, next, cfg, g, r, c, 1);
-                    }
                 }
             }
             #pragma omp barrier
 
+            // Only one thread swaps buffers
             #pragma omp single
-            {
-                swap_buffers(w);
-            }
+            {swap_buffers(w);}
 
-            /* Subfase 2: Raposas */
+            // STEP 2 - FOXES
+            // Copy cells except for foxes
             curr = w->curr;
             next = w->next;
-
             for (int r = r_start; r < r_end; r++) {
-                int row_off = r * C;
+                int r_off = r * C;
                 for (int c = 0; c < C; c++) {
-                    Cell cell = curr[row_off + c];
-                    if (cell.type == ROCK || cell.type == RABBIT) {
-                        next[row_off + c] = cell;
-                    } else {
-                        next[row_off + c].type     = EMPTY;
-                        next[row_off + c].proc_age = 0;
-                        next[row_off + c].food_age = 0;
+                    if (curr[r_off+c].type==ROCK || curr[r_off+c].type==RABBIT)
+                        next[r_off+c] = curr[r_off+c];
+                    else {
+                        next[r_off+c].type = EMPTY;
+                        next[r_off+c].proc_age = 0;
+                        next[r_off+c].food_age = 0;
                     }
                 }
             }
             #pragma omp barrier
 
+            // Move foxes according to the rules (using locks now!)
             for (int r = r_start; r < r_end; r++) {
-                int row_off = r * C;
+                int r_off = r * C;
                 for (int c = 0; c < C; c++) {
-                    if (curr[row_off + c].type == FOX) {
+                    if (curr[r_off + c].type == FOX)
                         step_fox(curr, next, cfg, g, r, c, 1);
-                    }
                 }
             }
             #pragma omp barrier
 
             #pragma omp single
-            {
-                swap_buffers(w);
-                if (debug) {
-                    print_world(w->curr, cfg, g + 1);
-                }
-            }
+            {swap_buffers(w);
+            if (debug) print_world(w->curr, cfg, g + 1);}
         }
     }
 
-    for (int r = 0; r < R; r++) {
-        omp_destroy_lock(&row_locks[r]);
-    }
-    free(row_locks);
-    free(is_boundary);
-    row_locks   = NULL;
-    is_boundary = NULL;
+    // Remove locks
+    for (int r = 0; r<R; r++) omp_destroy_lock(&row_locks[r]);
+    free(row_locks);  row_locks = NULL;
+    free(is_boundary);  is_boundary = NULL;
 }
 
-/* V2: 3-Color Row Striping (lock-free + balanceamento dinamico) */
+
+/* --------------------------------------------- */
+/* ----------- V3 : PARALLEL DYNAMIC ----------- */
+/* --------------------------------------------- */
+
 void simulate_omp_dynamic(World *w, int debug) {
+
+    // Get initial quantities
     const Config *cfg = &w->cfg;
     const int R = cfg->R;
     const int C = cfg->C;
-    const int total = R * C;
+    if (debug) print_world(w->curr, cfg, 0);
 
-    if (debug) {
-        print_world(w->curr, cfg, 0);
-    }
-
+    // Begin parallelization
     #pragma omp parallel
     {
+        // Simulate n_gens generations
         for (int g = 0; g < cfg->n_gen; g++) {
-            /* Subfase 1: Coelhos */
+
+            // STEP 1 - RABBITS
+            // Copy cells except for rabbits
             Cell *curr = w->curr;
             Cell *next = w->next;
-
             #pragma omp for schedule(static)
-            for (int i = 0; i < total; i++) {
-                if (curr[i].type == ROCK || curr[i].type == FOX) {
-                    next[i] = curr[i];
-                } else {
-                    next[i].type     = EMPTY;
+            for (int i = 0; i < R*C; i++) {
+                if (curr[i].type==ROCK || curr[i].type==FOX) next[i] = curr[i];
+                else {
+                    next[i].type = EMPTY;
                     next[i].proc_age = 0;
                     next[i].food_age = 0;
                 }
             }
 
+            // Move rabbits according to the rules (using colors now!)
+            int CHUNK = 1;  // <-- change this if wanted!
             for (int color = 0; color < 3; color++) {
-                #pragma omp for schedule(dynamic, 1)
+                #pragma omp for schedule(dynamic, CHUNK)
                 for (int r = color; r < R; r += 3) {
-                    int row_off = r * C;
+                    int r_off = r * C;
                     for (int c = 0; c < C; c++) {
-                        if (curr[row_off + c].type == RABBIT) {
+                        if (curr[r_off + c].type == RABBIT) 
                             step_rabbit(curr, next, cfg, g, r, c, 0);
-                        }
                     }
                 }
             }
-
             #pragma omp single
-            {
-                swap_buffers(w);
-            }
+            {swap_buffers(w);}
 
-            /* Subfase 2: Raposas */
+            // STEP 2 - FOXES
+            // Copy cells except for foxes
             curr = w->curr;
             next = w->next;
-
             #pragma omp for schedule(static)
-            for (int i = 0; i < total; i++) {
-                if (curr[i].type == ROCK || curr[i].type == RABBIT) {
-                    next[i] = curr[i];
-                } else {
-                    next[i].type     = EMPTY;
+            for (int i = 0; i < R*C; i++) {
+                if (curr[i].type==ROCK || curr[i].type==RABBIT)next[i] = curr[i];
+                else {
+                    next[i].type = EMPTY;
                     next[i].proc_age = 0;
                     next[i].food_age = 0;
                 }
             }
 
+            // Move foxes according to the rules (using colors now!)
             for (int color = 0; color < 3; color++) {
                 #pragma omp for schedule(dynamic, 1)
                 for (int r = color; r < R; r += 3) {
-                    int row_off = r * C;
+                    int r_off = r * C;
                     for (int c = 0; c < C; c++) {
-                        if (curr[row_off + c].type == FOX) {
+                        if (curr[r_off + c].type == FOX)
                             step_fox(curr, next, cfg, g, r, c, 0);
-                        }
                     }
                 }
             }
 
             #pragma omp single
-            {
-                swap_buffers(w);
-                if (debug) {
-                    print_world(w->curr, cfg, g + 1);
-                }
-            }
+            {swap_buffers(w);
+            if (debug) print_world(w->curr, cfg, g + 1);}
         }
     }
 }
