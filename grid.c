@@ -33,7 +33,7 @@ int read_input(World *w) {
     for (int i = 0; i < cfg->n_init; i++) {
 
         // Create cell in the specific coordinates
-        scanf("%15s %d %d", obj, &x, &y)
+        scanf("%15s %d %d", obj, &x, &y);
         Cell *cell = &w->curr[x*cfg->C + y];
 
         // Initialize ages to zero
