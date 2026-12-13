@@ -14,7 +14,6 @@ int main(int argc, char **argv) {
     World world;
     read_input(&world);
     int debug = 0;  // 1 to print generations (debugging)
-    double t_start = get_time_ms();
 
     // Run simulation -- CHOOSE STRATEGY HERE
     double t_start = omp_get_wtime()*1e3;
