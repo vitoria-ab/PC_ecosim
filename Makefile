@@ -18,7 +18,7 @@ ecosystem: $(SRCS) $(HDRS)
 # Compile the sequential version without OpenMP ("make seq")
 seq: ecosystem_seq
 ecosystem_seq: $(SRCS) $(HDRS)
-	$(CC) $(CFLAGS) -o $@ $(SRCS)
+	$(CC) $(CFLAGS) $(OMPFLAG) -o $@ $(SRCS)
 
 # Remove generated executables and object files ("make clean")
 clean:
