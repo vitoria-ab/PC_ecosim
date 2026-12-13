@@ -38,9 +38,9 @@
     } World;
 
     // Functions for I/O, print statements, and final memory release
-    int world_read_stdin(World *w);
+    int read_input(World *w);
     void world_free(World *w);
-    void world_print_stdout(const World *w);
-    void world_print_allgen(const Cell *grid, const Config *cfg, int gen);
+    void print_output(const World *w);
+    void print_world(const Cell *grid, const Config *cfg, int gen);
 
 #endif

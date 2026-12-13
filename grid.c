@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Read world input
-int world_read_stdin(World *w) {
+// Read input into the World object w
+int read_input(World *w) {
 
     // Read configuration parameters
     Config *cfg = &w->cfg;
@@ -51,99 +51,73 @@ int world_read_stdin(World *w) {
 // Free memory allocation
 void world_free(World *w) {
     free(w->curr);  free(w->next);
-    w->curr = NULL;  w->next = NULL;
+    w->curr = NULL;  w->next = NULL; 
 }
 
-void world_print_stdout(const World *w) {
+// Print output
+void print_output(const World *w) {
+
+    // Count number of objects present in the current generation
     const Config *cfg = &w->cfg;
     int total = cfg->R * cfg->C;
     int count = 0;
-
-    for (int i = 0; i < total; i++) {
-        if (w->curr[i].type != EMPTY) {
-            count++;
-        }
-    }
-
-    printf("%d %d %d 0 %d %d %d\n",
-           cfg->gen_proc_rabbits,
-           cfg->gen_proc_foxes,
-           cfg->gen_food_foxes,
-           cfg->R,
-           cfg->C,
-           count);
-
+    for (int i = 0; i < total; i++) 
+        if (w->curr[i].type != EMPTY) count++;
+    
+    // Print configuration parameters
+    printf("%d %d %d 0 %d %d %d\n", 
+        cfg->gen_proc_rabbits, cfg->gen_proc_foxes, cfg->gen_food_foxes, 
+        cfg->R, cfg->C, count);
+    
+    // Print properties of each object
     for (int r = 0; r < cfg->R; r++) {
-        int row_off = r * cfg->C;
+        int r_off = r * cfg->C; 
         for (int c = 0; c < cfg->C; c++) {
-            unsigned char t = w->curr[row_off + c].type;
-            if (t == ROCK) {
-                printf("ROCK %d %d\n", r, c);
-            } else if (t == RABBIT) {
-                printf("RABBIT %d %d\n", r, c);
-            } else if (t == FOX) {
-                printf("FOX %d %d\n", r, c);
-            }
+            unsigned char t = w->curr[r_off + c].type;
+            if (t == ROCK) printf("ROCK %d %d\n", r, c);
+            else if (t == RABBIT) printf("RABBIT %d %d\n", r, c);
+            else if (t == FOX) printf("FOX %d %d\n", r, c);
         }
     }
 }
 
-static void print_border(int C) {
-    for (int k = 0; k < C + 2; k++) putchar('-');
-    printf("   ");
-    for (int k = 0; k < C + 2; k++) putchar('-');
-    putchar(' ');
-    for (int k = 0; k < C + 2; k++) putchar('-');
-    putchar('\n');
-}
+// Debug function, prints the three matrices of objects, procreation age, and hunger
+void print_world(const Cell *grid, const Config *cfg, int gen) {
 
-/* Imprime no formato exato dos ficheiros allgen5x5 / allgen10x10 / allgen20x20 */
-void world_print_allgen(const Cell *grid, const Config *cfg, int gen) {
-    if (gen > 0) {
-        putchar('\n');
-    }
+    // Print generation
+    if (gen > 0) putchar('\n');
     printf("Generation %d\n", gen);
-    print_border(cfg->C);
 
+    // Print one row at a time (all matrices at once)
     for (int r = 0; r < cfg->R; r++) {
-        int row_off = r * cfg->C;
+        int r_off = r * cfg->C;
 
-        /* Painel 1: Ecossistema */
+        // Matrix of objects
         putchar('|');
         for (int c = 0; c < cfg->C; c++) {
-            unsigned char t = grid[row_off + c].type;
-            putchar(t == ROCK ? '*' : t == RABBIT ? 'R' : t == FOX ? 'F' : ' ');
+            unsigned char t = grid[r_off + c].type;
+            putchar(t==ROCK?'*' : t==RABBIT?'R' : t==FOX?'F' : ' ');
         }
         printf("|   |");
 
-        /* Painel 2: Idade de procriacao */
+        // Matrix of procreation age
         for (int c = 0; c < cfg->C; c++) {
-            Cell cell = grid[row_off + c];
-            if (cell.type == ROCK) {
-                putchar('*');
-            } else if (cell.type == RABBIT || cell.type == FOX) {
-                putchar('0' + (cell.proc_age % 10));
-            } else {
-                putchar(' ');
-            }
+            Cell cell = grid[r_off + c];
+            if (cell.type == ROCK) putchar('*');
+            else if (cell.type==RABBIT || cell.type==FOX) 
+                putchar('0' + (cell.proc_age%10));
+            else putchar(' ');
         }
         printf("| |");
 
-        /* Painel 3: Idade de fome das raposas */
+        // Matrix of hunger age
         for (int c = 0; c < cfg->C; c++) {
-            Cell cell = grid[row_off + c];
-            if (cell.type == ROCK) {
-                putchar('*');
-            } else if (cell.type == RABBIT) {
-                putchar('R');
-            } else if (cell.type == FOX) {
-                putchar('0' + (cell.food_age % 10));
-            } else {
-                putchar(' ');
-            }
+            Cell cell = grid[r_off + c];
+            if (cell.type == ROCK) putchar('*');
+            else if (cell.type == RABBIT) putchar('R');
+            else if (cell.type == FOX) putchar('0' + (cell.food_age % 10));
+            else putchar(' ');
         }
         printf("|\n");
     }
-
-    print_border(cfg->C);
 }
