@@ -1,11 +1,7 @@
-// POSIX standard version to use, necessary for the clock_gettime() function
-#define _POSIX_C_SOURCE 199309L
-
 // Initial imports
 #include "grid.h"
 #include "simulation.h"
 #include <stdio.h>
-#include <time.h>
 #include <omp.h>
 
 int main(int argc, char **argv) {
