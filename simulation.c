@@ -432,7 +432,7 @@ void simulate_omp_dynamic(World *w, int debug) {
 
             // Move foxes according to the rules (using colors now!)
             for (int color = 0; color < 3; color++) {
-                #pragma omp for schedule(dynamic, 1)
+                #pragma omp for schedule(dynamic, CHUNK)
                 for (int r = color; r < R; r += 3) {
                     int r_off = r * C;
                     for (int c = 0; c < C; c++) {
